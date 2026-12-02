@@ -21,8 +21,9 @@ class Clinic(Base, TimestampMixin):
     
     # Clients of this clinic
     clients = relationship("Client", secondary=client_clinic_association, back_populates="clinics")
-    # Scans belonging to this clinic
-    clinic_scans = relationship("ClinicScan", back_populates="clinic")
+    # Scans and videos belonging to this clinic
+    clinic_scans = relationship("Scan", back_populates="clinic")
+    clinic_videos = relationship("Video", back_populates="clinic")
 
     invitations = relationship("ClinicInvitation", back_populates="clinic")
     staff_invitations = relationship("ClinicStaffInvitation", back_populates="clinic")

@@ -84,7 +84,8 @@ async def signup(request: Request):
 
 @router.get("/view-scan/", response_class=HTMLResponse)
 async def view_scan(request: Request, scan_name: str, current_user: User = Depends(get_current_user)):
-    scan_path = f"{UPLOAD_DIR}/{current_user.username}/ply/{scan_name}"
+    ply_name = scan_name if scan_name.endswith(".ply") else f"{scan_name}.ply"
+    scan_path = f"{UPLOAD_DIR}/{current_user.username}/ply/{ply_name}"
     return templates.TemplateResponse(
         request, 
         name="view-scan.html",
@@ -93,7 +94,10 @@ async def view_scan(request: Request, scan_name: str, current_user: User = Depen
 
 @router.get("/view-mesh/", response_class=HTMLResponse)
 async def view_mesh(request: Request, mesh_name: str, current_user: User = Depends(get_current_user)):
-    scan_path = f"{UPLOAD_DIR}/{current_user.username}/mesh/{mesh_name}"
+    ply_name = Path(mesh_name).name
+    if not ply_name.endswith(".ply"):
+        ply_name = f"{ply_name}.ply"
+    scan_path = f"{UPLOAD_DIR}/{current_user.username}/mesh/{ply_name}"
     return templates.TemplateResponse(
         request, 
         name="view-mesh.html",

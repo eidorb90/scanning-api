@@ -1,7 +1,7 @@
 # Import all models so SQLAlchemy can configure the mappers
 from users.models import User, Client
 from clinics.models import Clinic
-from scanning.models import Scan, ScanParam, UserScan, ClinicScan, Mesh, MeshParam
+from scanning.models import Scan, ScanParam, Mesh, MeshParam, Video
 from association import client_clinic_association, clinic_staff_association
 
 
@@ -12,8 +12,7 @@ __all__ = [
     "Client",
     "Scan",
     "ScanParam",
-    "UserScan",
-    "ClinicScan",
+    "Video",
     "Mesh",
     "MeshParam",
     "client_clinic_association",

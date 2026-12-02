@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 
 class ScanJob(BaseModel):
+    video_id: int
     user_name: str
     file_name: str
     file_path: str
@@ -24,3 +25,4 @@ class ScanJob(BaseModel):
     frame_count: int
     use_gpu: bool
     base_dir: str
+    scan_id: int | None = None

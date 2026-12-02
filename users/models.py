@@ -3,6 +3,13 @@ from sqlalchemy.orm import relationship, declarative_base
 from auth.database import Base
 from association import client_clinic_association, clinic_staff_association
 
+import enum
+from sqlalchemy import Enum
+
+class UserRoles(str, enum.Enum):
+    USER="user"
+    HERO="hero"
+
 class TimestampMixin:
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(
@@ -30,12 +37,16 @@ class User(Base, TimestampMixin):
     # type
     type = Column(String(50), nullable=False, default="user")
 
+    # Role
+    role = Column(Enum(UserRoles), default=UserRoles.USER, nullable=False)
+
     # Clinics this user owns
     clinics = relationship("Clinic", back_populates="owner")
     # Clinics this user is staff of
     staff_clinics = relationship("Clinic", secondary=clinic_staff_association, back_populates="staff")
     # Scans this user created (personal scans)
-    user_scans = relationship("UserScan", back_populates="user")
+    user_scans = relationship("Scan", back_populates="user")
+    user_videos = relationship("Video", back_populates="user")
 
 
 
@@ -50,7 +61,7 @@ class Client(Base, TimestampMixin):
     clinics = relationship("Clinic", secondary=client_clinic_association, back_populates="clients")
 
     # Scans this client can view
-    clinic_scans = relationship("ClinicScan", back_populates="client")
+    clinic_scans = relationship("Scan", back_populates="client")
     __mapper_args__ = {
         "polymorphic_identity": "client",
     }

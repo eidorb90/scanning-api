@@ -7,7 +7,7 @@ from scanning.DogColmap import DogColmap
 from basics.Queue import ScanQueue
 from .Jobs import ScanJob
 import time
-from scanning.utils import get_video_frames
+from scanning.utils import get_video_frames, save_mesh_for_scan
 
 
 
@@ -49,27 +49,9 @@ class ScanWorker(Worker):
                 if not self.jobQueue.is_empty():
                     job = self.jobQueue.dequeue()
                 if job is not None:
-                    if self._test and self._test_params:
-                        for feats in self._test_params["num_feats"]:
-                            for peak_thresh in self._test_params["peak_thresh"]:
-                                for interval in self._test_params["intervals"]:
-                                    start_time = time.perf_counter()
-                                    job.max_num_feats = feats
-                                    job.peak_thresh = peak_thresh
-                                    job.estimate_shape = self._test_params["estimate_shape"]
-                                    job.domain_pooling = self._test_params["domain_pooling"]
-                                    job.out_name = f"{job.file_name}_{job.max_num_feats}_{job.peak_thresh}_{interval}"
-                                    job.frame_count = get_video_frames(job.file_path, interval)
-
-                                    job.mesh = False
-
-                                    await self._process(job)                        
-                                    end_time = time.perf_counter()
-                                    total_time = end_time - start_time
-                                    self._log_results(frames=job.frame_count, feats=job.max_num_feats, thresh=peak_thresh, time=total_time, file_name="temp_log_file.csv")
-                    else:
-                        print(f"Processing scan for {job.user_name}/{job.file_name}")
-                        await self._process(job)
+                
+                    print(f"Processing scan for {job.user_name}/{job.file_name}")
+                    await self._process(job)
 
                 else:
                     await asyncio.sleep(1)
@@ -100,7 +82,7 @@ class ScanWorker(Worker):
 
     def _clean_up(self, job):
         try:
-            job_out_dir = f"uploaded_videos/{job.user_name}/{job.file_name}/out"
+            job_out_dir = f"{job.base_dir}/{job.user_name}/{job.file_name}/out"
             shutil.rmtree(job_out_dir)
         except Exception as e:
             print(e)
@@ -132,5 +114,7 @@ class ScanWorker(Worker):
             use_gpu=job.use_gpu,
             base_dir=job.base_dir
         )
-        dc.run()
-        # self._clean_up(job)
+        result = dc.run()
+        if job.mesh and job.scan_id is not None:
+            save_mesh_for_scan(job.scan_id, job.out_name, str(result), job.pw, job.trim)
+        self._clean_up(job)

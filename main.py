@@ -80,9 +80,14 @@ class UserRegistration(BaseModel):
 
 @app.exception_handler(HTTPException)
 async def redirect_unauthorized_to_login(request: Request, exc: HTTPException):
-    # If a 401 occurs on a browser page route, redirect to login
+    # A full page navigation should land on the login screen. An HTMX request
+    # must not follow that redirect, or the login document is swapped into the panel.
     if exc.status_code == 401:
-        return RedirectResponse(url="/login", status_code=303)
+        if request.headers.get("hx-request"):
+            response = HTMLResponse(status_code=401)
+            response.headers["HX-Redirect"] = "/login/"
+            return response
+        return RedirectResponse(url="/login/", status_code=303)
     return HTMLResponse(content=exc.detail, status_code=exc.status_code)
 
 

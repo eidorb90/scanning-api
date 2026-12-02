@@ -6,6 +6,7 @@ from users.models import TimestampMixin
 
 
 class ScanParams(BaseModel):
+    video_id: int
     mesh: bool
     max_distance: int
     frame_interval: int
@@ -31,8 +32,19 @@ class Scan(Base, TimestampMixin):
     """Base scan table (shared data)."""
     __tablename__ = "scans"
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     name = Column(String(100), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    user = relationship("User", back_populates="user_scans")
+    clinic_id = Column(Integer, ForeignKey("clinics.id"), nullable=True, index=True)
+    clinic = relationship("Clinic", back_populates="clinic_scans")
+    client_id = Column(Integer, ForeignKey("clients.id"), nullable=True, index=True)
+    client = relationship("Client", back_populates="clinic_scans")
+    video_id = Column(Integer, ForeignKey("video.id"), nullable=True, index=True)
+    video = relationship("Video", back_populates="scans")
+
+    ply_path = Column(String(500), unique=True)
+    mesh_path = Column(String(500), unique=True)
 
     params = relationship(
         "ScanParam",
@@ -49,6 +61,19 @@ class Scan(Base, TimestampMixin):
         cascade="all, delete-orphan",
     )
 
+class Video(Base, TimestampMixin):
+    __tablename__ = "video"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    name = Column(String(100), unique=True, index=True)
+    path = Column(String(500), unique=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    user = relationship("User", back_populates="user_videos")
+    clinic_id = Column(Integer, ForeignKey("clinics.id"), nullable=True, index=True)
+    clinic = relationship("Clinic", back_populates="clinic_videos")
+    scans = relationship("Scan", back_populates="video")
+
+
 
 class ScanParam(Base, TimestampMixin):
     __tablename__ = "scanparams"
@@ -58,7 +83,8 @@ class ScanParam(Base, TimestampMixin):
 
     user_name = Column(String(50), index=True)
     file_name = Column(String(255), index=True)
-    file_path = Column(String(500), unique=True)
+    file_path = Column(String(500))
+    ply_dir = Column(String(500), unique=True)
     max_distance = Column(Integer)
     frame_interval = Column(Integer)
     max_num_feats = Column(Integer)
@@ -81,6 +107,14 @@ class Mesh(Base, TimestampMixin):
     # Link back to Scan
     scan_id = Column(Integer, ForeignKey("scans.id"), unique=True, nullable=False)
     scan = relationship("Scan", back_populates="mesh")
+    @property
+    def user(self):
+        return self.scan.user if self.scan else None
+
+    @property
+    def clinic(self):
+        return self.scan.clinic if self.scan else None
+
 
     params = relationship(
         "MeshParam",
@@ -105,27 +139,3 @@ class MeshParam(Base, TimestampMixin):
     mesh = relationship("Mesh", back_populates="params")
 
 
-class UserScan(Base, TimestampMixin):
-    """Scans created by regular app users (not clinic-related)."""
-    __tablename__ = "userscans"
-
-    id = Column(Integer, primary_key=True, index=True)
-    scan_id = Column(Integer, ForeignKey("scans.id"), unique=True, nullable=False)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
-
-    scan = relationship("Scan")
-    user = relationship("User", back_populates="user_scans")
-
-
-class ClinicScan(Base, TimestampMixin):
-    """Scans that belong to a clinic and can be viewed by a client."""
-    __tablename__ = "clinicscans"
-
-    id = Column(Integer, primary_key=True, index=True)
-    scan_id = Column(Integer, ForeignKey("scans.id"), unique=True, nullable=False)
-    clinic_id = Column(Integer, ForeignKey("clinics.id"), nullable=False, index=True)
-    client_id = Column(Integer, ForeignKey("clients.id"), nullable=True, index=True)
-
-    scan = relationship("Scan")
-    clinic = relationship("Clinic", back_populates="clinic_scans")
-    client = relationship("Client", back_populates="clinic_scans")

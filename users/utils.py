@@ -28,4 +28,12 @@ def make_user_into_client(db: Session, user_id: int, email: str, clinic_id: int 
     db.refresh(client)
     return client
 
+def get_client_user_entry(db: Session, client_id: int):
+    """Gets the user entry for a client so that we can retreive the rest of their information"""
+    user = db.query(User).filter(User.id == client_id).first()
+
+    return user
+    
+
+
 

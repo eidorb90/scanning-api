@@ -11,3 +11,4 @@ wheels/
 
 # Uploaded files
 uploaded_videos/
+.env

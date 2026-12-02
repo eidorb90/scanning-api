@@ -52,7 +52,7 @@ app.include_router(scanning_router, prefix="/scanning", tags=["scanning"])
 app.include_router(ui_router, prefix="", tags=["ui"])
 app.include_router(clinic_router, prefix="/clinics", tags=["clinics"])
 
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
 app.mount(
     "/view-scan/uploaded_videos",
     StaticFiles(directory="uploaded_videos/users"),
@@ -63,6 +63,13 @@ app.mount(
     StaticFiles(directory="uploaded_videos/users"),
     name="uploaded_videos"
 )
+
+app.mount(
+    "/uploaded_videos",
+    StaticFiles(directory="uploaded_videos"),
+    name="uploaded_videos_root"
+)
+
 
 app.add_middleware(
     CORSMiddleware,

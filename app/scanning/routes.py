@@ -18,8 +18,8 @@ from scanning.DogColmap import DogColmap
 import os
 from html import escape
 
+UPLOAD_DIR = os.getenv("UPLOAD_DIR", "uploaded_videos")
 
-UPLOAD_DIR = "uploaded_videos"
 
 SCANJOB_QUEUE = ScanQueue()
 
@@ -37,6 +37,7 @@ def require_clinic_access(user: User, clinic_id: int | None, resource: str) -> N
             detail=f"User cannot access {resource} for this clinic.",
         )
 
+# TODO this route is creating a /{basedir}/{username}/ply folder that isnt needed
 @router.post("/upload-video/", status_code=status.HTTP_201_CREATED)
 async def upload_video(db: Session = Depends(get_db), clinic_id: None | int = None, client_id: int | None = None, current_user: User = Depends(get_current_user), file: UploadFile = File(...)):
     username = current_user.username
@@ -147,6 +148,7 @@ async def start_scan(client_id: int | None = None, clinic_id: int | None = None,
             video_id=video.id,
         )
 
+        # TODO move this call to the worker
         scan = conevert_scan_job_into_orm(db, new_scan_job, target_user, clinic, video, client)
         new_scan_job.scan_id = scan.id
 

@@ -1,0 +1,36 @@
+FROM python:3.14-slim
+
+# Install system dependencies required by Open3D, PyCOLMAP, and OpenCV
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libcurl4 \
+    libegl1 \
+    libgl1 \
+    libglib2.0-0 \
+    libgomp1 \
+    libice6 \
+    libidn2-0 \
+    libsm6 \
+    libssl3 \
+    libusb-1.0-0 \
+    libx11-6 \
+    libxext6 \
+    libxrender1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+WORKDIR /code
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+
+RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    uv sync --locked --no-install-project --no-dev
+
+COPY ./app /code/app
+
+ENV PATH="/code/.venv/bin:$PATH"
+
+CMD ["fastapi", "run", "app/main.py", "--host", "0.0.0.0"]

@@ -1,0 +1,77 @@
+{% extends "index.html" %}
+{% block content %}
+
+<section class="page page-narrow">
+  {% if video %}
+  <form
+    class="form-card stack"
+    hx-post="/scanning/update-video/?video_id={{video.id}}"
+    hx-target="#errorText"
+    hx-swap="innerHTML">
+    <header class="page-head">
+      <p class="kicker">Video details</p>
+      <h1>Video information</h1>
+      <p class="lede">Input information for your video.</p>
+      <p class="row-name">{{video.name}}</p>
+    </header>
+
+    <section class="section-break">
+      <h2 class="section-label">Dog</h2>
+      <div class="grid-2">
+        <label class="field" for="dog_name">
+          <span class="label">Dog's name</span>
+          <input type="text" id="dog_name" name="dog_name" required>
+        </label>
+
+        <label class="field" for="breed">
+          <span class="label">Dog breed</span>
+          <input type="text" id="breed" name="breed" required>
+        </label>
+
+        <label class="field" for="weight">
+          <span class="label">Dog's weight</span>
+          <input type="number" id="weight" name="weight" step="1" min="0"
+            required>
+        </label>
+
+        <label class="field" for="age">
+          <span class="label">Dog's age</span>
+          <input type="number" id="age" name="age" step="1" min="0" required>
+        </label>
+
+        <label class="field span-2" for="activity_level">
+          <span class="label">Dog's activity level</span>
+          <input type="number" id="activity_level" name="activity_level"
+            step="1" min="0" required>
+        </label>
+      </div>
+    </section>
+
+    <section class="section-break">
+      <h2 class="section-label">Scan subject</h2>
+      <div class="grid-2">
+        <label class="field" for="body_part">
+          <span class="label">Body part</span>
+          <input type="text" id="body_part" name="body_part" required>
+        </label>
+
+        <label class="field" for="condition">
+          <span class="label">Condition</span>
+          <input type="text" id="condition" name="condition" required>
+        </label>
+      </div>
+    </section>
+
+    <div id="errorText" class="notice" role="status"></div>
+
+    <button class="btn btn-primary btn-block" type="submit">Submit info</button>
+  </form>
+  {% else %}
+  <div class="form-card">
+    <h1>Video unavailable</h1>
+    <p class="lede">No video was specified, or you don't own the video
+      requested.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

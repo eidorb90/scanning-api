@@ -2,13 +2,13 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request
 from pathlib import Path
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
-from users.models import User
+from app.users.models import User
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
-from auth.dependencies import get_current_user
-from scanning.routes import UPLOAD_DIR
+from app.auth.dependencies import get_current_user, get_db
+from app.scanning.routes import UPLOAD_DIR
 from fastapi.templating import Jinja2Templates
 import os
-
+from app.scanning.models import Video
 
 router = APIRouter()
 
@@ -62,7 +62,7 @@ async def new_scan(request: Request, current_user: User = Depends(get_current_us
     return templates.TemplateResponse(
         request,
         name="new-scan.html",
-        context={"request": request, "title": "New Scan", "username": username},
+        context={"request": request, "title": "New Scan", "username": username, "user": current_user },
     )
 
 @router.get("/login/", response_class=HTMLResponse)
@@ -104,3 +104,17 @@ async def view_mesh(request: Request, mesh_name: str, current_user: User = Depen
         context={"request": request, "title": f"View - {mesh_name}", "scan_name": mesh_name, "scan_path": scan_path, "username": current_user.username}
     )
 
+
+@router.get("/video-input/", response_class=HTMLResponse)
+async def signup(request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user), video_id: int | None = None):
+    video = db.query(Video).filter(Video.id==video_id).first()
+
+    if video and video.user_id != current_user.id:
+        video = None
+
+    return templates.TemplateResponse(
+        request,
+        name="video_info_input.html",
+        context={"request": request, "title": "Video Info", "username": current_user.username, "video": video}
+
+    )

@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 from .models import User, Client
-from clinics.models import Clinic
+from app.clinics.models import Clinic
 
 def make_user_into_client(db: Session, user_id: int, email: str, clinic_id: int = None): # type: ignore
     """Adds the user as a cleint for a specificed clinic"""

@@ -3,11 +3,11 @@ import os
 import shutil
 import traceback
 from concurrent.futures import ThreadPoolExecutor
-from scanning.DogColmap import DogColmap
-from basics.Queue import ScanQueue
+from app.scanning.DogColmap import DogColmap
+from app.basics.Queue import ScanQueue
 from .Jobs import ScanJob
 import time
-from scanning.utils import get_video_frames, save_mesh_for_scan
+from app.scanning.utils import get_video_frames, save_mesh_for_scan, conevert_scan_job_into_orm
 
 
 
@@ -23,8 +23,9 @@ class Worker:
 class ScanWorker(Worker):
     _test_params = None
 
-    def __init__(self, jobQueue):
+    def __init__(self, jobQueue, non_priority_queue):
         super().__init__(jobQueue)
+        self.non_priority_queue = non_priority_queue
         self.executor = ThreadPoolExecutor(max_workers=1)
         self._test_params = {
             "intervals": [8, 10, 12],
@@ -42,14 +43,25 @@ class ScanWorker(Worker):
         try:
             while True:
                 job = None
-                if self.jobQueue is None:
+                if not self.jobQueue or not self.non_priority_queue:
                     print("Job Queue is None")
                     return
+
+
+    
+                if not self.jobQueue.is_empty() or not self.non_priority_queue.is_empty():
+                    if not self.jobQueue.is_empty():
+                        job = self.jobQueue.dequeue()
+                    else:
+                        job = self.non_priority_queue.dequeue()
                     
-                if not self.jobQueue.is_empty():
-                    job = self.jobQueue.dequeue()
-                if job is not None:
+                # if not self.jobQueue.is_empty():
+                #     job = self.jobQueue.dequeue()
+                #     continue
+                    
                 
+
+                if job is not None:
                     print(f"Processing scan for {job.user_name}/{job.file_name}")
                     await self._process(job)
 
@@ -68,7 +80,14 @@ class ScanWorker(Worker):
         print(f"Starting scan for {job.file_name}, FEATS: {job.max_num_feats}, THRESH: {job.peak_thresh}")
         loop = asyncio.get_running_loop()
         try:
-            await loop.run_in_executor(self.executor, self._run_job, job)
+            result = await loop.run_in_executor(self.executor, self._run_job, job)
+            scan = conevert_scan_job_into_orm(job)
+            job.scan_id = scan.id
+            mesh_file = result[1] if result else None
+            if job.mesh and mesh_file is not None:
+                save_mesh_for_scan(job._db, scan.id, job.out_name, str(mesh_file), job.pw, job.trim)
+
+       
 
         except Exception as e:
             print(
@@ -112,9 +131,9 @@ class ScanWorker(Worker):
             sparse_dir=job.sparse_path,
             mesh_dir=job.mesh_path,
             use_gpu=job.use_gpu,
-            base_dir=job.base_dir
+            base_dir=job.base_dir,
+            leg=job.leg
         )
         result = dc.run()
-        if job.mesh and job.scan_id is not None:
-            save_mesh_for_scan(job.scan_id, job.out_name, str(result), job.pw, job.trim)
         self._clean_up(job)
+        return result

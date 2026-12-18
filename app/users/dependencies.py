@@ -1,5 +1,5 @@
 from .models import UserRoles, User
-from auth.dependencies import get_current_user
+from app.auth.dependencies import get_current_user
 from fastapi import Depends, HTTPException
 
 def require_role(*allowed_roles: UserRoles):

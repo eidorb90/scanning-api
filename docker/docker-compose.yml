@@ -21,6 +21,7 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+    restart: unless-stopped
   db:
     image: mysql:8.4
     restart: always
@@ -45,6 +46,7 @@ services:
       - TUNNEL_TOKEN=${TUNNEL_TOKEN}
     depends_on:
       - app
+
 
 volumes:
   mysql_data:

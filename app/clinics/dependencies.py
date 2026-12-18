@@ -3,8 +3,8 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 from .models import Clinic
-from users.models import User, Client
-from auth.database import SessionLocal, engine, Base
+from app.users.models import User, Client
+from app.auth.database import SessionLocal, engine, Base
 
 Base.metadata.create_all(bind=engine)
 

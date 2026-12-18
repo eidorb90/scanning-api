@@ -28,7 +28,9 @@
     </form>
 
     <button class="btn btn-danger" hx-delete="/scanning/delete-mesh/?mesh_name={{ scan_name }}">Delete mesh</button>
-
+    <a
+        href="/scanning/download-mesh/?mesh_name={{ scan_name }}"
+    >Download Mesh {{ scan_name }}</a>
     <div id="mesh-controls" class="checks">
         <label><input type="checkbox" id="opt-wireframe"> Wireframe</label>
         <label><input type="checkbox" id="opt-rotate"> Auto-rotate camera</label>

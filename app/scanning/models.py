@@ -1,8 +1,8 @@
 from pydantic import BaseModel
 from sqlalchemy import Boolean, Column, Integer, String, DateTime, Float, ForeignKey, func
 from sqlalchemy.orm import relationship
-from auth.database import Base
-from users.models import TimestampMixin
+from app.auth.database import Base
+from app.users.models import TimestampMixin
 
 
 class ScanParams(BaseModel):
@@ -19,6 +19,8 @@ class ScanParams(BaseModel):
     trim: float
     out_name: str
     use_gpu: bool
+    test: bool = False
+    leg: str
 
 
 class MeshParams(BaseModel):
@@ -26,6 +28,15 @@ class MeshParams(BaseModel):
     trim: float
     pw: float
     depth: int
+
+class VideoInfo(BaseModel):
+    dog_name: str
+    breed: str
+    body_part: str
+    weight: int
+    age: int
+    condition: str
+    activity_level: int
 
 
 class Scan(Base, TimestampMixin):
@@ -72,6 +83,14 @@ class Video(Base, TimestampMixin):
     clinic_id = Column(Integer, ForeignKey("clinics.id"), nullable=True, index=True)
     clinic = relationship("Clinic", back_populates="clinic_videos")
     scans = relationship("Scan", back_populates="video")
+
+    dog_name = Column(String(30), nullable=True)
+    breed = Column(String(50), nullable=True)
+    body_part = Column(String(50), nullable=True)
+    weight = Column(Integer, nullable=True)
+    age = Column(Integer, nullable=True)
+    condition = Column(String(200), nullable=True)
+    activity_level = Column(Integer, nullable=True)
 
 
 

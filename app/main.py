@@ -1,7 +1,7 @@
 import asyncio
 import os
 import shutil
-from auth.database import Base, engine
+from app.auth.database import Base, engine
 from contextlib import asynccontextmanager
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import (FastAPI, File, Form, HTTPException, Request, UploadFile,
@@ -10,29 +10,29 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from fastapi.responses import RedirectResponse, HTMLResponse
 
-from scanning.DogColmap import DogColmap
-from basics.Queue import ScanQueue
-from workers.Workers import ScanJob, ScanWorker
+from app.scanning.DogColmap import DogColmap
+from app.basics.Queue import ScanQueue
+from app.workers.Workers import ScanJob, ScanWorker
 
 
 Base.metadata.create_all(bind=engine)
 
-from auth.routes import router as auth_router
-from users.routes import router as users_router
-from scanning.routes import router as scanning_router
-from clinics.routes import router as clinic_router
-from ui.routes import router as ui_router
-from users.models import User
+from app.auth.routes import router as auth_router
+from app.users.routes import router as users_router
+from app.scanning.routes import router as scanning_router
+from app.clinics.routes import router as clinic_router
+from app.ui.routes import router as ui_router
+from app.users.models import User
 
-from auth.dependencies import get_current_user
-from scanning.routes import UPLOAD_DIR, SCANJOB_QUEUE
+from app.auth.dependencies import get_current_user
+from app.scanning.routes import UPLOAD_DIR, SCANJOB_QUEUE, NON_PRIORITY_QUEUE
 # ========== Globals =============
 
 
 # ========== Work Manager =========
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    scan_worker_instance = ScanWorker(SCANJOB_QUEUE)
+    scan_worker_instance = ScanWorker(SCANJOB_QUEUE, NON_PRIORITY_QUEUE)
     scan_worker = asyncio.create_task(scan_worker_instance.work())
     print("Scan Worker created:", scan_worker)
 

@@ -1,8 +1,8 @@
 from sqlalchemy import Boolean, Column, Integer, String, DateTime, Float, ForeignKey, func, Table
 from sqlalchemy.orm import relationship
-from auth.database import Base
-from users.models import TimestampMixin, Client
-from association import client_clinic_association, clinic_staff_association
+from app.auth.database import Base
+from app.users.models import TimestampMixin, Client
+from app.association import client_clinic_association, clinic_staff_association
 
 class Clinic(Base, TimestampMixin):
     __tablename__ = "clinics"

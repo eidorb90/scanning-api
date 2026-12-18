@@ -3,12 +3,12 @@ import cv2
 import math
 import socket
 from sqlalchemy.orm import Session
-from users.models import User, Client
-from clinics.models import Clinic
-from auth.database import SessionLocal
+from app.users.models import User, Client
+from app.clinics.models import Clinic
+from app.auth.database import SessionLocal
 from .models import Mesh, MeshParam, Scan, ScanParam, Video
-from users.utils import get_client_user_entry
-from workers.Jobs import ScanJob
+from app.users.utils import get_client_user_entry
+from app.workers.Jobs import ScanJob
 
 def get_video_frames(video_path, nth):
     cap = cv2.VideoCapture(video_path)
@@ -47,13 +47,9 @@ def get_video_from_id(db: Session, video_id, user: User, clinic: Clinic | None):
         return video
     else:
         print("User or clinic doesnt own this video")
-        return None
+        return None 
 
-
-
-    
-
-def conevert_scan_job_into_orm(db: Session, scan_job: ScanJob, user: User, clinic: Clinic | None, video: Video, client: Client | None = None):
+def conevert_scan_job_into_orm(scan_job: ScanJob):
     scan_params = ScanParam(
         user_name=scan_job.user_name,
         file_name=scan_job.file_name,
@@ -70,26 +66,26 @@ def conevert_scan_job_into_orm(db: Session, scan_job: ScanJob, user: User, clini
     )
     scan = Scan(
         name=scan_job.out_name,
-        video=video,
+        ply_path=f"{scan_job.base_dir}/{scan_job.user_name}/ply/{scan_job.out_name}.ply",
+        video=scan_job.video,
         params=scan_params,
-        user=user,
-        clinic=clinic,
-        client=client,
+        user=scan_job.user,
+        clinic=scan_job.clinic,
+        client=scan_job.client,
     )
 
-    db.add(scan_params)
-    db.add(scan)
-    db.commit()
-    db.refresh(scan)
+    scan_job._db.add(scan_params)
+    scan_job._db.add(scan)
+    scan_job._db.commit()
+    scan_job._db.refresh(scan)
     return scan
 
 
-def save_mesh_for_scan(scan_id: int, name: str, mesh_path: str, pw: float | None, trim: float | None):
-    db = SessionLocal()
+def save_mesh_for_scan(db: Session, scan_id: int, out_name: str, mesh_path: str, pw: float, trim: float):
     try:
         scan = db.get(Scan, scan_id)
         if scan is None:
-            print(f"No scan {scan_id} to attach mesh {name}")
+            print(f"No scan {scan_id} to attach mesh {out_name}")
             return
 
         owner = db.query(Scan).filter(Scan.mesh_path == mesh_path).one_or_none()
@@ -98,39 +94,38 @@ def save_mesh_for_scan(scan_id: int, name: str, mesh_path: str, pw: float | None
 
         mesh = db.query(Mesh).filter(Mesh.scan_id == scan.id).one_or_none()
         if mesh is None:
-            mesh = Mesh(name=name, scan=scan)
+            mesh = Mesh(name=out_name, scan=scan)
             mesh.params = MeshParam(
-                mesh_name=name,
+                mesh_name=out_name,
                 mesh_path=mesh_path,
                 pw=pw,
                 trim=trim,
-                out_name=name,
+                out_name=out_name,
             )
             db.add(mesh)
         else:
-            mesh.name = name
+            mesh.name = out_name
             if mesh.params is None:
                 mesh.params = MeshParam(
-                    mesh_name=name,
+                    mesh_name=out_name,
                     mesh_path=mesh_path,
                     pw=pw,
                     trim=trim,
-                    out_name=name,
+                    out_name=out_name,
                 )
             else:
-                mesh.params.mesh_name = name
+                mesh.params.mesh_name = out_name
                 mesh.params.mesh_path = mesh_path
                 mesh.params.pw = pw
                 mesh.params.trim = trim
-                mesh.params.out_name = name
+                mesh.params.out_name = out_name
 
         scan.mesh_path = mesh_path
         db.commit()
+        print("Mesh saved to database")
     except Exception:
         db.rollback()
         raise
-    finally:
-        db.close()
 
     
 

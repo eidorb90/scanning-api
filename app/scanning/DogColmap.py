@@ -22,6 +22,7 @@ class DogColmap:
         estimate_shape,
         domain_pooling,
         base_dir,
+        leg,
         depth=9,
         pw=2.0,
         trim=5.0,
@@ -57,6 +58,8 @@ class DogColmap:
         self._mesh_dir = Path(mesh_dir)
         self._base_dir = Path(base_dir)
 
+        self._leg = leg
+
         self._use_gpu = use_gpu
 
         # Output locations
@@ -67,9 +70,9 @@ class DogColmap:
 
     def run(self):
         try:
-            extract(self._video_path, self._frame_interval)
+            # Pass the directory that was given to the constructor
+            extract(self._leg, self._video_path, self._frame_interval, output_dir=self._frames_dir)
 
-            # Safe directory creation
             self._ply_path.parent.mkdir(parents=True, exist_ok=True)
             self._mesh_dir.mkdir(parents=True, exist_ok=True)
 
@@ -79,12 +82,12 @@ class DogColmap:
             print(f"Sparse PLY saved: {self._ply_path}")
             self._move_ply()
 
+            mesh_path = None
             if self._mesh:
                 ply_for_mesh = self._base_dir / self._user_name / "ply" / f"{self._out_name}.ply"
-                self.mesh_poisson(str(ply_for_mesh), self._mesh_path)
-                return self._mesh_path
+                mesh_path = self.mesh_poisson(str(ply_for_mesh), self._mesh_path)
 
-            return self._ply_path
+            return self._ply_path, mesh_path
 
         except Exception as e:
             print(f"Reconstruction failed: {e}")
@@ -163,7 +166,7 @@ class DogColmap:
             options={
                 "min_num_matches": 15,
                 "multiple_models": False,
-                "ba_use_gpu": self._use_gpu,
+                "ba_use_gpu": False,
             },
         )
 

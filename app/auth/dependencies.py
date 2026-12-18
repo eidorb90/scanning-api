@@ -4,7 +4,7 @@ from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 from .utils import verify_password, get_password_hash, create_access_token, SECRET_KEY, ALGORITHM
 from .models import TokenData
-from users.models import User
+from app.users.models import User
 from .database import SessionLocal, engine, Base
 
 

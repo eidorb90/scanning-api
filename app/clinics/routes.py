@@ -1,14 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, Form
 from fastapi.responses import HTMLResponse
-from auth.dependencies import get_current_user, get_db
+from app.auth.dependencies import get_current_user, get_db
 from sqlalchemy.orm import Session
-from users.models import User, Client
+from app.users.models import User, Client
 from .models import Clinic, ClinicInvitation, ClinicStaffInvitation
 from .dependencies import get_clinic as db_get_clinic
 from .dependencies import get_user_clinics
 from .schemas import ClinicCreate
 from typing import Annotated
-from users.utils import make_user_into_client
+from app.users.utils import make_user_into_client
 import os
 import secrets
 from datetime import datetime, timedelta, timezone

@@ -1,5 +1,5 @@
 from sqlalchemy import Table, Column, Integer, ForeignKey, String
-from auth.database import Base
+from app.auth.database import Base
 
 client_clinic_association = Table(
     "client_clinic",

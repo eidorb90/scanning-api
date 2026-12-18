@@ -1,7 +1,7 @@
 from sqlalchemy import Boolean, Column, Integer, String, DateTime, Float, ForeignKey, func, Table
 from sqlalchemy.orm import relationship, declarative_base
-from auth.database import Base
-from association import client_clinic_association, clinic_staff_association
+from app.auth.database import Base
+from app.association import client_clinic_association, clinic_staff_association
 
 import enum
 from sqlalchemy import Enum

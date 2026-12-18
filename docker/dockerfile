@@ -1,36 +1,131 @@
-FROM python:3.14-slim
+FROM nvidia/cuda:12.4.1-devel-ubuntu22.04
 
-# Install system dependencies required by Open3D, PyCOLMAP, and OpenCV
+ENV DEBIAN_FRONTEND=noninteractive
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libcurl4 \
-    libegl1 \
+    python3 \
+    python3-venv \
+    python3-pip \
+    python3-dev \
+    # Open3D / OpenGL / EGL dependencies
     libgl1 \
     libglib2.0-0 \
     libgomp1 \
-    libice6 \
-    libidn2-0 \
     libsm6 \
-    libssl3 \
-    libusb-1.0-0 \
-    libx11-6 \
     libxext6 \
     libxrender1 \
+    libegl1 \
+    libegl1-mesa \
+    libgles2 \
+    libglvnd0 \
+    libglx0 \
+    # other useful libs
+    libusb-1.0-0 \
+    libcurl4 \
+    libssl3 \
+    git \
+    build-essential \
+    # Ceres / COLMAP build deps
+    libeigen3-dev \
+    libgoogle-glog-dev \
+    libgflags-dev \
+    libsuitesparse-dev \
+    libopenblas-dev \
+    libmetis-dev \
+    libboost-program-options-dev \
+    libboost-graph-dev \
+    libboost-system-dev \
+    libflann-dev \
+    libfreeimage-dev \
+    libopenimageio-dev \
+    # OpenImageIO's CMake config needs these on 22.04
+    libopenexr-dev \
+    libilmbase-dev \
+    openimageio-tools \
+    # COLMAP's CUDA SIFT needs OpenGL + GLEW headers
+    libopengl-dev \
+    libglx-dev \
+    libgl-dev \
+    libglew-dev \
+    libsqlite3-dev \
+    libcgal-dev \
+    libcurl4-openssl-dev \
+    libssl-dev \
+    # cuDSS (GPU sparse solver) built for CUDA 12
+    cudss-cuda-12 \
     && rm -rf /var/lib/apt/lists/*
+
+# cudss-cuda-12 installs its libs in a non-standard dir; register it with the loader
+RUN echo "/usr/lib/x86_64-linux-gnu/libcudss/12" > /etc/ld.so.conf.d/cudss.conf && ldconfig
+
+# Ubuntu's OpenImageIO CMake config requires this dir to exist (same fix as COLMAP's own Dockerfile)
+RUN mkdir -p /usr/include/opencv4
+
+# Ubuntu 22.04's CMake (3.22) is too old for current COLMAP
+RUN pip3 install --no-cache-dir "cmake>=3.28" ninja
+
+RUN ln -sf /usr/bin/python3 /usr/bin/python
+
+# 86 = RTX 30xx / A-series, 89 = RTX 40xx / L4, 90 = H100. Set to your GPU.
+ARG CUDA_ARCHS="86;89"
+# Set to the pycolmap version in your uv.lock (tags have no "v", e.g. 3.12.0)
+ARG COLMAP_VERSION=main
+# Last Ceres commit with cuDSS 1.0 support that still builds on Ubuntu 22.04
+# (the next commit raises requirements to Abseil 20260817 / SuiteSparse 7.6)
+ARG CERES_COMMIT=977074b1ace6299b4218cb0a31d7f174ab190101
+
+# 1) Ceres with CUDA + cuDSS (+ SuiteSparse for the CPU fallback), bundled Abseil
+RUN git clone --filter=blob:none https://github.com/ceres-solver/ceres-solver.git /src/ceres && \
+    cd /src/ceres && \
+    git checkout ${CERES_COMMIT} && \
+    git submodule update --init third_party/abseil-cpp && \
+    cmake -S /src/ceres -B /src/ceres/build -GNinja \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_CUDA_ARCHITECTURES="${CUDA_ARCHS}" \
+      -Dcudss_DIR=/usr/lib/x86_64-linux-gnu/libcudss/12/cmake/cudss \
+      -DWITH_CUDSS=ON \
+      -DWITH_SUITESPARSE=ON \
+      -DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF -DBUILD_BENCHMARKS=OFF && \
+    cmake --build /src/ceres/build && \
+    cmake --install /src/ceres/build && \
+    ldconfig && \
+    cd / && rm -rf /src/ceres
+
+# 2) COLMAP with CUDA, installed so pycolmap can find_package(colmap)
+RUN git clone --depth 1 --branch ${COLMAP_VERSION} https://github.com/colmap/colmap.git /src/colmap && \
+    cmake -S /src/colmap -B /src/colmap/build -GNinja \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DCUDA_ENABLED=ON \
+      -DCMAKE_CUDA_ARCHITECTURES="${CUDA_ARCHS}" \
+      -DGUI_ENABLED=OFF \
+      -DOPENGL_ENABLED=OFF \
+      -DTESTS_ENABLED=OFF && \
+    cmake --build /src/colmap/build && \
+    cmake --install /src/colmap/build && \
+    ldconfig && \
+    rm -rf /src/colmap/build
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 WORKDIR /code
 
 ENV UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy
+    UV_LINK_MODE=copy \
+    PATH="/code/.venv/bin:$PATH" \
+    UV_PYTHON=3.12
 
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     uv sync --locked --no-install-project --no-dev
 
+# 3) Replace the PyPI (CPU-Ceres) pycolmap with bindings built against our CUDA COLMAP
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv pip install -v --python /code/.venv/bin/python --reinstall --no-deps /src/colmap && \
+    python -c "import pycolmap; print('pycolmap', pycolmap.__version__, 'cuda:', pycolmap.has_cuda)"
+
 COPY ./app /code/app
+COPY ./alembic /code/alembic
+COPY ./alembic.ini /code/alembic.ini
 
-ENV PATH="/code/.venv/bin:$PATH"
-
-CMD ["fastapi", "run", "app/main.py", "--host", "0.0.0.0"]
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
